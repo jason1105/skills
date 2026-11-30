@@ -1,6 +1,6 @@
 ---
 name: prd-interactive-prototype
-version: "2.2.0"
+version: "2.3.0"
 author: lvwei
 license: MIT
 description: Use when 从详设/PRD 生成需求卡片 MD 与带双向溯源的自包含 HTML 原型，或迭代已有三件套时。
@@ -23,6 +23,7 @@ metadata:
 - 目标仓存在 `prd-review/rules/PRD编写规则.md` 时，读其验收标准与自检清单两节；不存在则跳过，直接按本规范产出
 - 已有需求稿（冻结 PRD／docx＋评审回复／基线目录）作输入时：读完全部原件，不改写口径；裁决注记（「第一版不做」「推第二期」）照录；开放疑点照录不销项；无独立验收的预留需求如实写「验收条款按框架语义验证」，不编造验收场景
 - **验收内容开关 `with_ac`（默认关）**：默认**不生成验收内容**——卡片 MD 不出【2.验收标准】节、STORIES 条目不带 `acs[]`、抽屉不出【4.验收 GWT】段、不渲染「演示▶」与 `locateFromAC` 入口；交付汇报省略 AC 覆盖率行。用户明示「带验收／出 AC」时才打开，打开后按下文 A／B2／B3／C3 全套验收条款执行。开关状态写在卡片 MD 文头与原型页脚（如「验收内容：未生成」），评审者一眼可知是刻意省略而非遗漏
+- **非页面功能开关 `with_np`（默认开）**：需求本身无前端界面（接口／定时任务／数据模型／规则引擎／消息消费等）时，默认**生成示意性界面元素**以便定位与溯源，但**必须挂 `.np` 类**（主题的非页面色：低饱和紫 `--np`＋虚线边＋左上「非页面」角标），与产品真实页面一眼可分；B5「非页面功能承载」为唯一口径。用户明示「不出非页面／只画真实页面」时关闭——关闭后该 REQ 不虚构载体，卡片标「仅供阅读，无前端触发界面」，`target` 改指最相关的真实页面（如调用方页），该页上只放一枚 `.reqtag.np`（紫虚线徽标，不画示意框）作为溯源入口；两种状态 STORIES 条目都带 `np:true`，lint⑩ 据此对账
 
 ## 2. 编号体系
 
@@ -90,6 +91,7 @@ metadata:
 | conf | str | 【4.置信度】 |
 | acs[] | {id, given, when, then, demo}（**可选**，仅 `with_ac` 打开时有） | 【2.验收标准】＝抽屉【4.验收 GWT】 |
 | target | {view, tab?, fn 或 act, pre?} | 定位 |
+| np? | true | 非页面功能标记（仅 `with_np` 适用；无此字段＝真实页面需求），抽屉卡头渲染「非页面」小标 |
 | arch? | str | 架构承接行（有架构件时，见 B6） |
 
 - **两个投影的映射**：MD【1】＝抽屉【1】＝core+points；MD【3】＝抽屉【3.功能描述】＝interact；MD【2】＝抽屉【4】＝acs（仅 `with_ac`）；MD【4】＝conf；userStory 只在抽屉
@@ -123,6 +125,7 @@ metadata:
 - **五连契约**（页面徽标→抽屉，缺一即「点了没反应」）：①开抽屉不重建壳 ②清过滤——必达优先于保筛选〔事故〕目标被活动搜索词筛掉、点击像没反应 ③storyOpen 展开且正文可见 ④卡头滚入视口（`list.scrollTop = el.offsetTop - list.offsetTop - 6`；不用 scrollIntoView center，会把卡头推出视口〔事故〕）⑤高亮描边≈2s。展开/滚动/高亮必须包 `requestAnimationFrame` 重取节点〔事故〕列表重绘替换旧节点，同步取到的节点操作全部落空
 - 徽标嵌在可点击元素内必须 `event.stopPropagation()`；「页面标注」总开关只切 CSS 类，不重绘
 - 视觉以主题文件为准（默认 `assets/themes/default.css`，见 B1 `theme`）：徽标 mono 10px、抽屉遮罩 8% 黑、滑入 0.2s、FAB 右下 24px、抽屉宽 540px
+- **非页面二分色**：`.np` 载体与 `.reqtag.np` 用主题 `--np` 系（默认低饱和紫 `#6b5b95`／软底 `#eeeaf5`／虚线边 `#cfc6e3`），刻意与 `--accent` 蓝、ok 绿、warn 橙、err 红四个语义都分离且饱和度更低——评审扫一眼就能把「产品页面」与「为定位画的示意」分开。主题切换时 `--np` 三 token 跟着换，规则不变
 - 深链 `#story=REQ-xxx` 延时调 locate；卡片 MD「定位原型」链接即写此 hash
 
 ### B4 三大契约（C3 仅 `with_ac` 打开时适用）
@@ -149,6 +152,7 @@ metadata:
 
 ### B5 视图与演示数据模式（仅预留型/框架型需求适用，普通系统可跳过）
 
+- **非页面功能承载**（`with_np` 打开时）：接口／定时任务／数据模型／规则引擎等无前端界面的需求，原型仍画示意载体以支撑定位与溯源，但载体根元素必须挂 `.np`——主题给它**低饱和紫 `--np` 系＋虚线边框＋左上「非页面」角标**，与产品真实页面（蓝 `--accent` 系、实线）形成稳定的视觉二分。示意载体按需求语义选形：接口→请求/响应面板（方法、路径、字段表、示例报文）；定时任务→时间线＋最近执行记录；数据模型→ER 简表（实体、字段、关系）；规则引擎→规则卡片＋命中示意；消息消费→订阅 topic 列表＋处理结果。**只画「看得出是什么」的最小骨架**，不虚构后台能力、不做假操作；载体上的徽标用 `.reqtag.np`，定位链（locateFromCard→落点高亮）走 `.np .hl-flash` 紫色描边
 - 一视图多子页（tab 承载不同 REQ 族）必须有**可见页签条**（当前态高亮、可互切）；卡片定位 tab 与页签条共用状态；手动进视图清残留 tab 回主表〔事故〕用户把「两条 REQ 定位到同视图、内容不同」当 bug 报障
 - 预留型需求按语义选承载视图（**按本系统实际命名**）：数据/证据类→列表/台账；规则/配置类→规则库/配置页；流程/版本类→时间线/播放器；判定类→钻取
 - 台账配「数据状态」开关演示三分状态（正常／缺基准→数据不足／等待到数→暂无）；规则库逐条标「V1.0 落地／预留」及预留原因；播放器示例做命中矩阵
@@ -163,9 +167,9 @@ metadata:
 
 ## C. 交付门
 
-**跑 `scripts/lint-prototype.py <原型.html> [卡片.md] [--with-ac]` 全绿 ＋ 浏览器断言清单全绿，才交付**。一次会话内跑完，不留给用户当验收员。`--with-ac` 与生成时的 `with_ac` 一致：不加时 lint④ 与 ⑧ 中 acs 相关断言按「应无」校验（出现 acs 即红），⑦ 只对账 REQ。
+**跑 `scripts/lint-prototype.py <原型.html> [卡片.md] [--with-ac] [--no-np]` 全绿 ＋ 浏览器断言清单全绿，才交付**。一次会话内跑完，不留给用户当验收员。`--with-ac` 与生成时的 `with_ac` 一致：不加时 lint④ 与 ⑧ 中 acs 相关断言按「应无」校验（出现 acs 即红），⑦ 只对账 REQ。`--no-np` 与生成时的 `with_np` 一致：不加（默认开）时 lint⑩ 校验每个 `np:true` 的 REQ 都有 `.np` 载体；加上后校验无 `.np` 示意框、只剩 `.reqtag.np`。
 
-**lint（静态，脚本强制）**：① 静态 id 唯一＋动态 id 表达式唯一（同表达式多模板给 ⚠ 提示人工确认不同屏）② demo.fn ∈ FN_REGISTRY 且 dry-run 无语法错误 ③ demo.fault ∈ 故障档 options ④ ac.id 以父 story.id 开头且 n 连续（`--with-ac`）⑤ 零外链（含无引号属性/srcset/url()/@import/fetch/meta refresh）⑥ 徽标载体（剔除 STORIES 块后按 data-req/reqtag/locateFromCard 三类匹配，零命中报红）⑦ 双源对账（set 相等＋条数相等＋无重复＋全角空格卡头兼容；`-AC` 位数部分仅 `--with-ac`）⑧ schema 校验（必填字段含 goal/userStory／target view+fn|act／`--with-ac` 时 acs 非空且 id 全格式断言＋序号 1..n 连续、不加时**不得出现 acs 字段**／demo.how 合法／live 有 fn|act 且带 path／note 有 note 字段／act 指向的静态 id 存在）⑨ seed 一致性（定义进度 x/y 分母＝所引模板占位符数，防手工双写漂移）。G3 浏览器侧逐 story 切 target.view 后断言 `[data-req=id]` 元素数≥1
+**lint（静态，脚本强制）**：① 静态 id 唯一＋动态 id 表达式唯一（同表达式多模板给 ⚠ 提示人工确认不同屏）② demo.fn ∈ FN_REGISTRY 且 dry-run 无语法错误 ③ demo.fault ∈ 故障档 options ④ ac.id 以父 story.id 开头且 n 连续（`--with-ac`）⑤ 零外链（含无引号属性/srcset/url()/@import/fetch/meta refresh）⑥ 徽标载体（剔除 STORIES 块后按 data-req/reqtag/locateFromCard 三类匹配，零命中报红）⑦ 双源对账（set 相等＋条数相等＋无重复＋全角空格卡头兼容；`-AC` 位数部分仅 `--with-ac`）⑧ schema 校验（必填字段含 goal/userStory／target view+fn|act／`--with-ac` 时 acs 非空且 id 全格式断言＋序号 1..n 连续、不加时**不得出现 acs 字段**／demo.how 合法／live 有 fn|act 且带 path／note 有 note 字段／act 指向的静态 id 存在）⑨ seed 一致性（定义进度 x/y 分母＝所引模板占位符数，防手工双写漂移）⑩ 非页面标记一致（每个 `np:true` 的 REQ：默认态页面须有含其 data-req 的 `.np` 祖先载体、`--no-np` 态须有 `.reqtag.np`；反向：无 `np` 字段的 REQ 其徽标不得在 `.np` 载体内——防真实页面需求被误标）。G3 浏览器侧逐 story 切 target.view 后断言 `[data-req=id]` 元素数≥1
 
 **浏览器断言 checklist**：
 - **G1 定位即展示四连**：逐卡 locateFromCard，含最不利三状态（fault=success／空态对象／过滤态）
@@ -185,7 +189,7 @@ metadata:
 - 每轮迭代在原文件上追加补丁层、保留历史注释；批量文本手术后 `grep -c` 验证插入次数＋抽出 `<script>` 跑 `node --check` 语法门＋浏览器回归
 - git worktree／全盘定位三件套／正本路径与装回流程：见 `references/ops-notes.md`
 - **新增样式主题**：`theme` 参数目前只有 `default`（`assets/themes/default.css`＋`references/style-default.md`）。扩展时复制默认 css 为 `<name>.css`，**保留文件头部的 DOM 约定与全部类名/id**，只换 `:root` token 与视觉规则；加 `references/style-<name>.md` 说明设计体系；SKILL.md 的 B1／B3 不动。主题文件须过 lint⑤ 同款零外链检查、无机器本地路径
-- 原型不得宣称未实现的后台能力；纯展示卡片标注「仅供阅读，无前端触发界面」
+- 原型不得宣称未实现的后台能力；非页面功能按 `with_np` 开关处理（开→`.np` 示意载体，关→卡片「仅供阅读，无前端触发界面」＋真实页上 `.reqtag.np` 溯源入口），不得无标记地混进真实页面
 - 需求作废保留编号并标注作废；编号不复用
 
 版本历史见 `CHANGELOG.md`。

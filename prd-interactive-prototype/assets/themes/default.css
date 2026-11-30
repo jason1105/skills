@@ -11,11 +11,13 @@
  *   抽屉   #fab(.badge)/#drawer-mask/#drawer(.open)/.dr-head/.dr-tools/.dr-chips/.chip(.on)/.dr-count/#dr-list/.story(.open/.hl)/.story-row/.story-body
  *   AC     .ac/.acid/.ac-demo/.ac-note/.ac-none/.ac-path/.gwt (仅 with_ac)
  *   验证   .btn-verify(仅限需求验证按钮) .hl-flash .preview-frame/.preview-page .trial-box .fm
+ *   非页面 .np(非页面功能载体: 虚线边+软底+左上角标) .np-badge .reqtag.np + body.hide-np
  */
 :root{
   --bg:#f4f6f9; --panel:#ffffff; --line:#e3e8ef; --txt:#1c2333; --sub:#68738a;
   --accent:#2f5bea; --accent-soft:#e8eefe; --ok:#1f9d63; --ok-soft:#e6f6ee;
   --warn:#c07d10; --warn-soft:#fdf3e0; --err:#cf3c3c; --err-soft:#fdecec;
+  --np:#6b5b95; --np-soft:#eeeaf5; --np-line:#cfc6e3;
   --mono:"SF Mono",Menlo,Consolas,monospace;
   --r:12px; --shadow:0 6px 24px rgba(28,35,51,.08);
 }
@@ -157,5 +159,23 @@ footer{color:var(--sub);font-size:11.5px;padding:10px 24px;border-top:1px solid 
 .fm select,.fm input{width:100%;max-width:420px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}
 .btn-verify{border-style:dashed;opacity:.88}
 .btn-verify::before{content:"⚠ 演示 ";font-size:10px;color:var(--warn)}
+
+/* ===== 非页面功能载体 ===== */
+/* 需求本身无前端界面(接口/定时任务/数据模型/规则引擎等), 原型为可定位而虚构的界面元素必须挂 .np,
+   让评审一眼区分「这是产品页面」与「这是为演示而画的示意」。色值走 --np 系 token, 低饱和不抢眼。 */
+.np{position:relative;border:1.5px dashed var(--np-line);background:var(--np-soft);border-radius:var(--r)}
+.np::before{content:"非页面";position:absolute;top:-9px;left:12px;font-size:10px;line-height:1;padding:3px 7px;border-radius:99px;
+  background:var(--np);color:#fff;letter-spacing:.5px;user-select:none}
+.np .card,.np.card{background:var(--np-soft)}
+.np .view-h,.np h2,.np h3{color:var(--np)}
+.np table th{background:#e6e0f1;color:var(--np)}
+.np .btn,.np .btn.ghost{border-color:var(--np-line);color:var(--np);background:#fff}
+.np .btn:hover{background:var(--np);color:#fff}
+.np .pill.info,.np .pill.ok,.np .pill.warn,.np .pill.err{background:#fff;color:var(--np);border:1px solid var(--np-line)}
+.np .np-badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:99px;background:var(--np);color:#fff;vertical-align:middle;margin-left:6px}
+.reqtag.np{background:#fff;color:var(--np);border:1px dashed var(--np)}
+.reqtag.np:hover{background:var(--np);color:#fff}
+.np .hl-flash,.np.hl-flash{box-shadow:0 0 0 3px var(--np)}
+body.hide-np .np,body.hide-np .np-badge,body.hide-np .reqtag.np{display:none!important}
 .hl-flash{animation:hl2 .3s ease 6 alternate}
 @keyframes hl2{from{box-shadow:0 0 0 2px var(--accent-soft)}to{box-shadow:0 0 0 3px var(--accent)}}

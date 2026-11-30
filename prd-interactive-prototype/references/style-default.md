@@ -12,6 +12,7 @@
 | --- | --- |
 | 主色 `--accent` | `#2f5bea`（蓝），软底 `--accent-soft: #e8eefe` |
 | 语义色 | ok `#1f9d63`／warn `#c07d10`／err `#cf3c3c`，各配 `-soft` 软底 |
+| **非页面色 `--np`** | `#6b5b95`（低饱和紫），软底 `--np-soft: #eeeaf5`，虚线边 `--np-line: #cfc6e3`——与蓝/绿/橙/红四色相全部错开且饱和度最低 |
 | 中性色 | 页面底 `--bg: #f4f6f9`、面板 `#fff`、边线 `--line: #e3e8ef`、正文 `#1c2333`、次要 `#68738a` |
 | 字体 | 正文 `"Microsoft YaHei","PingFang SC",sans-serif` 14px；等宽 `"SF Mono",Menlo,Consolas,monospace`（徽标／编号） |
 | 形状 | 卡片圆角 `--r: 12px`、按钮 9px、pill/chip 99px、抽屉左侧圆角 16px |
@@ -34,7 +35,8 @@
 | FAB + 抽屉 | `#fab .badge` `#drawer.open` `.dr-*` `.story(.open/.hl)` | B3 骨架只建一次 |
 | AC 块 | `.ac` `.acid` `.ac-demo` `.ac-note` `.ac-none` `.ac-path` `.gwt` | C3（仅 `with_ac`） |
 | 验证按钮 | `.btn-verify::before{content:"⚠ 演示 "}` 虚线边框 | C2「仅限需求验证」样式区分 |
-| 高亮 | `.hl-flash`（0.3s × 6 alternate） | B3 ⑤高亮描边 |
+| **非页面载体** | `.np`（紫虚线边＋软底＋`::before` 左上「非页面」角标）`.np-badge` `.reqtag.np` `body.hide-np` | B5 非页面功能承载，`with_np` 开关；lint⑩ 对账 |
+| 高亮 | `.hl-flash`（0.3s × 6 alternate）；`.np .hl-flash` 改紫描边 | B3 ⑤高亮描边 |
 
 ## 使用规则
 
@@ -42,6 +44,7 @@
 2. 项目专属样式接在主题之后，**只加类不改主题类**；覆盖视觉优先改 `:root` token
 3. DOM 类名／id 必须按约定命名——JS 侧 `$('#drawer')` `'#dr-list'` `'#fab .badge'` 等选择器依赖这些 id
 4. 新增主题：复制本文件为 `assets/themes/<name>.css`，保留 DOM 约定只换视觉，在本目录加 `references/style-<name>.md` 说明；SKILL.md 不动
+5. **非页面二分不可破**：新主题必须保留 `--np` 三 token 与 `.np`／`.reqtag.np` 规则，且紫色相须与 `--accent`、ok、warn、err 四色错开、饱和度低于主色——这是评审「扫一眼分清产品页面与示意」的依据，不是装饰
 
 ## 已知边界
 

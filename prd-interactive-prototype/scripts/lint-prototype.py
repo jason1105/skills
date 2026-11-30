@@ -9,7 +9,7 @@ def ok(msgs, code, detail):
     msgs.append(f"✓ [{code}] {detail}"); return 0
 
 USAGE = """用法:
-  python3 scripts/lint-prototype.py <原型.html> [卡片.md] [--with-ac]
+  python3 scripts/lint-prototype.py <原型.html> [卡片.md] [--with-ac] [--no-np]
   python3 scripts/lint-prototype.py --help
 
 参数:
@@ -20,6 +20,10 @@ USAGE = """用法:
                             (lint④ 反向断言, ⑦ 只对账 REQ, ⑧ 反向断言 acs 缺省)
                     加上  → 按全套验收条款校验: acs 必填、ac.id=父id-ACn 且 1..n 连续、
                             MD↔STORIES AC 集合对账、demo.how/fn|act/path/note 合规
+  --no-np          可选, 默认不加。非页面功能开关, 须与生成原型时的 with_np 一致:
+                    不加  → with_np 开(默认): 每个 np:true 的 REQ 页面须有 .np 示意载体承载其徽标
+                    加上  → with_np 关: 页面不得有 .np 示意框, np:true 的 REQ 只剩 .reqtag.np 溯源徽标
+                    两态都查反向: 无 np 字段的 REQ 其徽标不得落在 .np 载体内(防真实页面被误标)
   -h, --help       显示本说明并退出
 
 退出码:
@@ -30,10 +34,11 @@ def main():
     args = sys.argv[1:]
     if any(a in ("-h", "--help") for a in args):
         print(__doc__.strip() if __doc__ else "lint-prototype.py"); print(); print(USAGE); sys.exit(0)
-    unknown = [a for a in args if a.startswith("-") and a not in ("--with-ac",)]
+    unknown = [a for a in args if a.startswith("-") and a not in ("--with-ac", "--no-np")]
     if unknown:
         print(f"未知选项: {unknown}\n"); print(USAGE); sys.exit(2)
     with_ac = "--with-ac" in args
+    no_np = "--no-np" in args
     argv = [a for a in args if not a.startswith("-")]
     if len(argv) < 1:
         print(USAGE); sys.exit(2)
@@ -222,6 +227,44 @@ def main():
         red += fail(msgs, "⑨", f"seed 一致性: {seed_bad[:3]}")
     else:
         ok(msgs, "⑨", "seed 定义进度分母与模板占位符数一致")
+
+    # ⑩ 非页面标记一致: np:true ⇔ 徽标落在 .np 载体内 (两种 with_np 状态分别断言)
+    np_ids = {s["id"] for s in stories if s.get("np") is True}
+    NP_CLASS = r"class=(?P<q>['\"])[^'\"]*\bnp\b[^'\"]*(?P=q)"
+    # .np 载体段: 静态 <tag class="..np.."> 按同名 tag 深度配对到闭标签
+    def _np_segments(text):
+        segs = []
+        for m in re.finditer(rf"<(\w+)[^>]*{NP_CLASS}[^>]*>", text):
+            tag = m.group(1); depth = 0
+            for mm in re.finditer(rf"<{tag}\b[^>]*>|</{tag}>", text[m.start():]):
+                tok = mm.group(0)
+                depth += -1 if tok.startswith(f"</{tag}") else 1
+                if depth == 0:
+                    segs.append(text[m.start():m.start() + mm.end()]); break
+        return "\n".join(segs)
+    np_body = _np_segments(rest)
+    in_np = set(re.findall(r"data-req=[\"']?(REQ-[\w.-]+)", np_body)) | set(re.findall(r"reqtag\(['\"`](REQ-[\w.-]+)['\"`]", np_body))
+    np_msg = []
+    if no_np:
+        # with_np 关: 不得有 .np 示意框(但 .reqtag.np 徽标本身带 np 类, 须排除)
+        boxes = [m.group(0) for m in re.finditer(rf"<(\w+)[^>]*{NP_CLASS}[^>]*>", rest) if "reqtag" not in m.group(0)]
+        if boxes or "np-badge" in rest: np_msg.append(f"with_np 关闭但页面仍有 .np 示意载体({len(boxes)} 处)")
+        # np:true 的 REQ 须有 .reqtag.np: class 含 "reqtag np" 的标签内带 data-req(属性顺序无关), 或 reqtag(X, "np") 调用
+        tag_np = set()
+        for tag in re.findall(r"<[^>]*reqtag np[^>]*>|<[^>]*np reqtag[^>]*>", rest):
+            tag_np |= set(re.findall(r"data-req=.?(REQ-[\w.-]+)", tag))
+        tag_np |= set(re.findall(r"reqtag\(\s*[\x60\x27\x22](REQ-[\w.-]+)[\x60\x27\x22]\s*,\s*[\x27\x22]np[\x27\x22]", rest))
+        miss = sorted(np_ids - tag_np)
+        if miss: np_msg.append(f"np:true 但无 .reqtag.np 溯源徽标: {miss[:3]}")
+    else:
+        # with_np 开: 每个 np:true 的 REQ 须有 .np 载体承载其徽标
+        miss = sorted(np_ids - in_np)
+        if miss: np_msg.append(f"np:true 但徽标不在任何 .np 载体内: {miss[:3]}")
+    # 反向(两态): 无 np 字段的 REQ 徽标不得落在 .np 载体内
+    wrong = sorted(in_np - np_ids)
+    if wrong: np_msg.append(f"真实页面 REQ 徽标落在 .np 载体内(误标): {wrong[:3]}")
+    if np_msg: red += fail(msgs, "⑩", "; ".join(np_msg))
+    else: ok(msgs, "⑩", f"非页面标记一致(np {len(np_ids)} 条, with_np={'关' if no_np else '开'})")
 
     # 语法门: 全部 script 块
     if which("node"):
