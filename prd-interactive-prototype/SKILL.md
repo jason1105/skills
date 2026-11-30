@@ -1,6 +1,6 @@
 ---
 name: prd-interactive-prototype
-version: "2.1.0"
+version: "2.2.0"
 author: lvwei
 license: MIT
 description: Use when 从详设/PRD 生成需求卡片 MD 与带双向溯源的自包含 HTML 原型，或迭代已有三件套时。
@@ -64,7 +64,7 @@ metadata:
 ### B1 技术约束
 
 - 单文件 HTML，vanilla JS，**禁止任何外链**（`<script src>`/`<link href>`/字体 CDN/fetch 外域），所有资源内嵌，双击即开断网可用（lint⑤ 强制）
-- `:root` 定义设计 token；中文字体栈微软雅黑/PingFang SC
+- **样式主题 `theme`（默认 `default`）**：`<style>` 块＝`assets/themes/<theme>.css` **原样内嵌**（不许 `<link>` 外挂，单文件约束优先），再接项目专属样式。默认主题＝`references/style-default.md` 所述设计体系（16 个 `:root` token／顶栏+左侧导航 216px+主区布局／卡片／pill／tabs／reqtag 徽标／抽屉＋FAB／toast／定位条／modal／AC 块／验证按钮），DOM 类名与 id 必须按主题文件头部的配套约定命名，否则样式不生效。**日后扩展其他样式＝只新增 `assets/themes/<name>.css`（同 DOM 约定、换视觉），不改规范正文**；用户指定 `theme` 时用对应文件，未指定或文件不存在一律 `default`。覆盖目标系统设计语言时只改 `:root` token 与少量类，不另起一套类名
 - `localStorage` 持久化＋reset 入口
 - 角色切换器覆盖 PRD 全部适用角色（交付门 G4 断言 chip 数≥角色表）＋故障注入开关（success/各异常态）
 - hash 路由 `#/view/<viewKey>`＋深链 `#story=<REQ-id>`，可选 `?tab=`
@@ -122,7 +122,7 @@ metadata:
 
 - **五连契约**（页面徽标→抽屉，缺一即「点了没反应」）：①开抽屉不重建壳 ②清过滤——必达优先于保筛选〔事故〕目标被活动搜索词筛掉、点击像没反应 ③storyOpen 展开且正文可见 ④卡头滚入视口（`list.scrollTop = el.offsetTop - list.offsetTop - 6`；不用 scrollIntoView center，会把卡头推出视口〔事故〕）⑤高亮描边≈2s。展开/滚动/高亮必须包 `requestAnimationFrame` 重取节点〔事故〕列表重绘替换旧节点，同步取到的节点操作全部落空
 - 徽标嵌在可点击元素内必须 `event.stopPropagation()`；「页面标注」总开关只切 CSS 类，不重绘
-- 视觉为**默认值**（可按目标系统设计语言覆盖）：徽标 mono≈10px、遮罩≤10% 黑、滑入≈0.2s
+- 视觉以主题文件为准（默认 `assets/themes/default.css`，见 B1 `theme`）：徽标 mono 10px、抽屉遮罩 8% 黑、滑入 0.2s、FAB 右下 24px、抽屉宽 540px
 - 深链 `#story=REQ-xxx` 延时调 locate；卡片 MD「定位原型」链接即写此 hash
 
 ### B4 三大契约（C3 仅 `with_ac` 打开时适用）
@@ -184,6 +184,7 @@ metadata:
 - 原型入库走 MR：回复带分支＋HEAD 短 sha；**推后续 commit 前先查 MR state**，已 merged 则同分支重开 follow-up MR
 - 每轮迭代在原文件上追加补丁层、保留历史注释；批量文本手术后 `grep -c` 验证插入次数＋抽出 `<script>` 跑 `node --check` 语法门＋浏览器回归
 - git worktree／全盘定位三件套／正本路径与装回流程：见 `references/ops-notes.md`
+- **新增样式主题**：`theme` 参数目前只有 `default`（`assets/themes/default.css`＋`references/style-default.md`）。扩展时复制默认 css 为 `<name>.css`，**保留文件头部的 DOM 约定与全部类名/id**，只换 `:root` token 与视觉规则；加 `references/style-<name>.md` 说明设计体系；SKILL.md 的 B1／B3 不动。主题文件须过 lint⑤ 同款零外链检查、无机器本地路径
 - 原型不得宣称未实现的后台能力；纯展示卡片标注「仅供阅读，无前端触发界面」
 - 需求作废保留编号并标注作废；编号不复用
 
