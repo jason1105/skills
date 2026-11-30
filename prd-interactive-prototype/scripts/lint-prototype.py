@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""lint-prototype.py — prd-interactive-prototype 交付门静态检查（SKILL.md C 节 lint①-⑧）
-
-用法:
-  python3 scripts/lint-prototype.py <原型.html> [卡片.md]
-
-退出码: 0 全绿 / 1 有红项
-"""
+"""lint-prototype.py — prd-interactive-prototype 交付门静态检查（SKILL.md C 节 lint①-⑨）。运行 --help 查看用法。"""
 import json, re, sys, subprocess, tempfile, os
 from shutil import which
 
@@ -14,10 +8,36 @@ def fail(msgs, code, detail):
 def ok(msgs, code, detail):
     msgs.append(f"✓ [{code}] {detail}"); return 0
 
+USAGE = """用法:
+  python3 scripts/lint-prototype.py <原型.html> [卡片.md] [--with-ac]
+  python3 scripts/lint-prototype.py --help
+
+参数:
+  <原型.html>      必填。自包含 HTML 原型(含 window.STORIES 与 FN_REGISTRY)
+  [卡片.md]        可选。需求卡片 MD, 传入后启用 lint⑦ 双源对账
+  --with-ac        可选, 默认关。验收内容开关, 须与生成原型时的 with_ac 一致:
+                    不加  → 校验"无验收内容": STORIES 不得带 acs 字段、卡片 MD 不得含 AC 条目
+                            (lint④ 反向断言, ⑦ 只对账 REQ, ⑧ 反向断言 acs 缺省)
+                    加上  → 按全套验收条款校验: acs 必填、ac.id=父id-ACn 且 1..n 连续、
+                            MD↔STORIES AC 集合对账、demo.how/fn|act/path/note 合规
+  -h, --help       显示本说明并退出
+
+退出码:
+  0 全绿 / 1 有红项 / 2 参数错误(含未知选项)
+"""
+
 def main():
-    if len(sys.argv) < 2:
-        print(__doc__); sys.exit(2)
-    html_path, md_path = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None
+    args = sys.argv[1:]
+    if any(a in ("-h", "--help") for a in args):
+        print(__doc__.strip() if __doc__ else "lint-prototype.py"); print(); print(USAGE); sys.exit(0)
+    unknown = [a for a in args if a.startswith("-") and a not in ("--with-ac",)]
+    if unknown:
+        print(f"未知选项: {unknown}\n"); print(USAGE); sys.exit(2)
+    with_ac = "--with-ac" in args
+    argv = [a for a in args if not a.startswith("-")]
+    if len(argv) < 1:
+        print(USAGE); sys.exit(2)
+    html_path, md_path = argv[0], argv[1] if len(argv) > 1 else None
     t = open(html_path, encoding="utf-8").read()
     msgs, red = [], 0
 
@@ -100,16 +120,21 @@ def main():
     if badf: red += fail(msgs, "③", f"fault 引用不存在档位: {sorted(map(str,badf))}")
     else: ok(msgs, "③", f"demo.fault 全部有档位({len(faults)} 档)")
 
-    # ④ ac.id 前缀 + n 连续
-    broken = [(s["id"], a["id"]) for s, a in all_acs if not str(a.get("id","")).startswith(s["id"])]
-    gaps = []
-    for s in stories:
-        bad_fmt = [a.get("id") for a in s.get("acs", []) if not re.fullmatch(re.escape(s["id"]) + r"-AC\d+", str(a.get("id","")))]
-        nums = sorted(int(m.group(1)) for a in s.get("acs", []) if (m := re.match(r".*-AC(\d+)$", str(a.get("id","")))))
-        if bad_fmt or nums != list(range(1, len(nums)+1)): gaps.append(f"{s['id']}" + (f"(畸形:{bad_fmt[:1]})" if bad_fmt else ""))
-    if broken: red += fail(msgs, "④", f"AC 前缀断裂 {len(broken)}/{len(all_acs)}, 例 {broken[:2]}")
-    elif gaps: red += fail(msgs, "④", f"AC 序号不连续(须 1..n): {gaps[:3]}")
-    else: ok(msgs, "④", f"ac.id 前缀+序号连续({len(all_acs)} 条)")
+    # ④ ac.id 前缀 + n 连续(--with-ac 才校验; 关闭时反向断言不得出现 acs)
+    if not with_ac:
+        has_acs = [s["id"] for s in stories if s.get("acs")]
+        if has_acs: red += fail(msgs, "④", f"验收开关关闭但 {len(has_acs)} 条 story 带 acs 字段(未按 with_ac=off 生成), 例 {has_acs[:2]}")
+        else: ok(msgs, "④", "验收开关关闭, STORIES 无 acs 字段 ✓")
+    else:
+        broken = [(s["id"], a["id"]) for s, a in all_acs if not str(a.get("id","")).startswith(s["id"])]
+        gaps = []
+        for s in stories:
+            bad_fmt = [a.get("id") for a in s.get("acs", []) if not re.fullmatch(re.escape(s["id"]) + r"-AC\d+", str(a.get("id","")))]
+            nums = sorted(int(m.group(1)) for a in s.get("acs", []) if (m := re.match(r".*-AC(\d+)$", str(a.get("id","")))))
+            if bad_fmt or nums != list(range(1, len(nums)+1)): gaps.append(f"{s['id']}" + (f"(畸形:{bad_fmt[:1]})" if bad_fmt else ""))
+        if broken: red += fail(msgs, "④", f"AC 前缀断裂 {len(broken)}/{len(all_acs)}, 例 {broken[:2]}")
+        elif gaps: red += fail(msgs, "④", f"AC 序号不连续(须 1..n): {gaps[:3]}")
+        else: ok(msgs, "④", f"ac.id 前缀+序号连续({len(all_acs)} 条)")
 
     # ⑤ 零外链(引号可选 + url()/fetch/meta refresh/@import)
     ext = re.findall(r'(?:src|href|srcset)\s*=\s*["\']?(?:https?:)?//[^"\'\s>]+', t)
@@ -130,7 +155,7 @@ def main():
     if zero: red += fail(msgs, "⑥", f"页面零徽标 REQ(剔除 STORIES 后无载体): {zero}")
     else: ok(msgs, "⑥", f"全部 {len(st_ids)} REQ 有页面徽标载体")
 
-    # ⑦ 双源对账(set+条数+重复)
+    # ⑦ 双源对账(set+条数+重复; AC 部分仅 --with-ac)
     if md_path:
         md = open(md_path, encoding="utf-8").read()
         md_req_l = re.findall(r"^### (REQ-[\w.-]+)(?=\s|　|[（(])", md, re.M)
@@ -139,21 +164,25 @@ def main():
         st_ac = {a["id"] for s in stories for a in s.get("acs", [])}
         probs = []
         if md_req ^ st_ids: probs.append(f"REQ 差: MD独有{sorted(md_req-st_ids)[:3]} STORIES独有{sorted(st_ids-md_req)[:3]}")
-        if md_ac ^ st_ac: probs.append(f"AC 差: MD独有{sorted(md_ac-st_ac)[:3]} STORIES独有{sorted(st_ac-md_ac)[:3]}")
         if len(md_req_l) != len(stories): probs.append(f"MD 卡片数 {len(md_req_l)} ≠ STORIES {len(stories)}")
-        if len(md_ac_l) != len(md_ac): probs.append(f"MD AC 有重复({len(md_ac_l)} 行/{len(md_ac)} 个)")
+        if with_ac:
+            if md_ac ^ st_ac: probs.append(f"AC 差: MD独有{sorted(md_ac-st_ac)[:3]} STORIES独有{sorted(st_ac-md_ac)[:3]}")
+            if len(md_ac_l) != len(md_ac): probs.append(f"MD AC 有重复({len(md_ac_l)} 行/{len(md_ac)} 个)")
+        elif md_ac_l:
+            probs.append(f"验收开关关闭但卡片 MD 含 {len(md_ac_l)} 条 AC 条目")
         h2req = re.findall(r"^## (REQ-[\w.-]+)", md, re.M)
         if h2req: probs.append(f"MD 标题层级违规(## REQ 二级): {h2req[:3]}")
         ver_titles = re.findall(r"^#### 【1[.、]?\s*核心口径[^】]*v\d[^】]*】", md, re.M)
         if ver_titles: probs.append(f"MD 节标题带版本号({len(ver_titles)} 处, 版本进字段表)")
         if probs: red += fail(msgs, "⑦", "; ".join(probs))
-        else: ok(msgs, "⑦", f"卡片MD↔STORIES 一致(REQ {len(md_req)}/AC {len(md_ac)}, 无重复)")
+        elif with_ac: ok(msgs, "⑦", f"卡片MD↔STORIES 一致(REQ {len(md_req)}/AC {len(md_ac)}, 无重复)")
+        else: ok(msgs, "⑦", f"卡片MD↔STORIES REQ 一致({len(md_req)}, 验收关闭)")
     else:
         ok(msgs, "⑦", "未传卡片 MD, 跳过")
 
-    # ⑧ schema 校验
+    # ⑧ schema 校验(acs 相关: --with-ac 时必填且逐条校验, 关闭时不得出现)
     sp = []
-    REQ_FIELDS = ["id","name","module","role","pri","goal","userStory","core","points","interact","conf","acs","target"]
+    REQ_FIELDS = ["id","name","module","role","pri","goal","userStory","core","points","interact","conf","target"] + (["acs"] if with_ac else [])
     static_ids = set(ids)
     for s in stories:
         sid = s.get("id","?")
@@ -162,7 +191,7 @@ def main():
         tg = s.get("target", {})
         if not tg.get("view"): sp.append(f"{sid} target 无 view")
         if not (tg.get("fn") or tg.get("act")): sp.append(f"{sid} target 无 fn|act")
-        if not s.get("acs"): sp.append(f"{sid} acs 为空")
+        if with_ac and not s.get("acs"): sp.append(f"{sid} acs 为空")
         for a in s.get("acs", []):
             for k in ("id","given","when","then","demo"):
                 if k not in a: sp.append(f"{sid} 某 AC 缺 {k}")

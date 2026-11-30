@@ -1,5 +1,6 @@
 # CHANGELOG
 
+- 2.1.0 — 验收内容开关 `with_ac`（默认关）：默认不生成验收内容——卡片 MD 不出【2.验收标准】节（节编号固定不前移，后续仍为【3】【4】）、STORIES 不带 `acs[]`、抽屉不出【4.验收 GWT】、不定义 `locateFromAC`；用户明示「带验收」才打开。C3/AC 相关 lint 与浏览器 G2 仅打开时适用。lint-prototype.py 新增 `--with-ac`（须与生成开关一致，错配即红：关闭态出现 acs/AC 条目、打开态缺 acs 均报红）与 `--help`（含未知选项报错，退出码 2）
 - 2.0.4 — 逻辑不自洽事故驱动：C2 增「正常逻辑优先」（验证按钮必须标注「仅限需求验证」且样式区分，禁止冒充正常功能入口）与「seed 一致性」（派生渲染单一事实源，lint⑨ 对账）
 - 2.0.3 — 评审修复轮③（round-3 六项）：FN_REGISTRY 键集改 node 沙箱 Object.keys 单次求值（根治字符串内括号/async 简写/注释三类误判，同时覆盖键集与求值崩溃检测）；④ AC 全格式断言＋1..n 连续；⑧ 描述补齐（goal/userStory/live path/act 存在性）；CHANGELOG 补 2.0.2
 - 2.0.2 — 评审修复轮②（round-2 九项＋round-3 六项）：FN_REGISTRY 改 node 沙箱 Object.keys 提取（根治字符串内括号/async 简写两类误判）；dry-run 包装分流（async 箭头/function 原样包）；探针崩溃报红；④ AC 全格式断言＋1..n 连续；⑧ 增强（goal/userStory/live path/act 存在性）；版本化标题正则泛化；③ 档位限定 select#fault；死代码清理
