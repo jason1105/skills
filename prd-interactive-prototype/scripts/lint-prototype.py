@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lint-prototype.py — prd-interactive-prototype 交付门静态检查（SKILL.md C 节 lint①-⑨）。运行 --help 查看用法。"""
+"""lint-prototype.py — prd-interactive-prototype 交付门静态检查（SKILL.md C 节 lint①-⑬）。运行 --help 查看用法。"""
 import json, re, sys, subprocess, tempfile, os
 from shutil import which
 
@@ -14,7 +14,7 @@ USAGE = """用法:
 
 参数:
   <原型.html>      必填。自包含 HTML 原型(含 window.STORIES 与 FN_REGISTRY)
-  [卡片.md]        可选。需求卡片 MD, 传入后启用 lint⑦ 双源对账
+  [卡片.md]        可选。需求卡片 MD, 传入后启用 lint⑦ 双源对账与 ⑪ 判定表对账
   --with-ac        可选, 默认关。验收内容开关, 须与生成原型时的 with_ac 一致:
                     不加  → 校验"无验收内容": STORIES 不得带 acs 字段、卡片 MD 不得含 AC 条目
                             (lint④ 反向断言, ⑦ 只对账 REQ, ⑧ 反向断言 acs 缺省)
@@ -24,6 +24,12 @@ USAGE = """用法:
                     不加  → with_np 开(默认): 每个 np:true 的 REQ 页面须有 .np 示意载体承载其徽标
                     加上  → with_np 关: 页面不得有 .np 示意框, np:true 的 REQ 只剩 .reqtag.np 溯源徽标
                     两态都查反向: 无 np 字段的 REQ 其徽标不得落在 .np 载体内(防真实页面被误标)
+  ⑪-⑬(无参数)      非页面判定规则, 常开:
+                    ⑪ 判定留痕: 每 REQ 必有 npWhy(全部 REQ, 真实页面写「客户操作入口:…」);
+                       np 字段与理由语义颠倒 → ⚠ 复核; 传卡片 MD 时其「非页面判定表」须覆盖全部 REQ
+                       且「非页面」集合 == STORIES np:true 集合(不等即红)
+                    ⑫ 示意不进主导航: <nav> 内入口指向的视图只承载 np 条目或 section 带 sketch/.np → 红
+                    ⑬ 示意不入真实页: 非 sketch 的 section[data-view] 内出现 .np 载体 → 红
   -h, --help       显示本说明并退出
 
 退出码:
@@ -197,6 +203,7 @@ def main():
         if not tg.get("view"): sp.append(f"{sid} target 无 view")
         if not (tg.get("fn") or tg.get("act")): sp.append(f"{sid} target 无 fn|act")
         if with_ac and not s.get("acs"): sp.append(f"{sid} acs 为空")
+        if not str(s.get("npWhy", "")).strip(): sp.append(f"{sid} 缺 npWhy(非页面判定理由, 全部 REQ 必填)")
         for a in s.get("acs", []):
             for k in ("id","given","when","then","demo"):
                 if k not in a: sp.append(f"{sid} 某 AC 缺 {k}")
@@ -265,6 +272,81 @@ def main():
     if wrong: np_msg.append(f"真实页面 REQ 徽标落在 .np 载体内(误标): {wrong[:3]}")
     if np_msg: red += fail(msgs, "⑩", "; ".join(np_msg))
     else: ok(msgs, "⑩", f"非页面标记一致(np {len(np_ids)} 条, with_np={'关' if no_np else '开'})")
+
+    # ⑪ 判定留痕对账: npWhy 语义与 np 字段互证(⚠) + 卡片 MD 判定表 ↔ STORIES np 集合(红)
+    why_msg = []
+    why_missing = [s["id"] for s in stories if not str(s.get("npWhy", "")).strip()]
+    if why_missing: why_msg.append(f"✕ [⑪] {len(why_missing)} 条 REQ 缺 npWhy, 例 {why_missing[:3]}")
+    for s in stories:
+        w = str(s.get("npWhy", ""))
+        is_np = s.get("np") is True
+        if is_np and ("操作入口" in w or "天天用" in w) and "感受" not in w:
+            why_msg.append(f"⚠ {s['id']} np:true 但理由写「操作入口」, 判定与理由疑似颠倒, 请按 W1 复核")
+        if not is_np and ("感受" in w or "非操作" in w) and "操作入口" not in w:
+            why_msg.append(f"⚠ {s['id']} 真实页面但理由写「感受/非操作」, 判定与理由疑似颠倒, 请按 W1 复核")
+    md_np = None
+    if md_path:
+        # 判定表行: | REQ-xxx | 页面|非页面 | 理由 |
+        rows = re.findall(r"^\|\s*(REQ-[\w.-]+)\s*\|\s*(页面|非页面)\s*\|", md, re.M)
+        md_np = {r for r, v in rows if v == "非页面"}
+        md_page = {r for r, v in rows if v == "页面"}
+        if not rows:
+            red += fail(msgs, "⑪", "卡片 MD 无「非页面判定表」(须全部 REQ 逐条列出: | 编号 | 页面|非页面 | 理由 |)")
+        else:
+            probs11 = []
+            if md_np != np_ids: probs11.append(f"判定表非页面集合≠STORIES np:true: 仅MD{sorted(md_np-np_ids)[:3]} 仅STORIES{sorted(np_ids-md_np)[:3]}")
+            covered = md_np | md_page
+            if covered != st_ids: probs11.append(f"判定表未覆盖全部 REQ: 缺{sorted(st_ids-covered)[:3]} 多{sorted(covered-st_ids)[:3]}")
+            if probs11: red += fail(msgs, "⑪", "; ".join(probs11))
+            elif why_missing: msgs.extend(why_msg); red += 1
+            elif why_msg: msgs.extend(why_msg)
+            else: ok(msgs, "⑪", f"判定留痕一致(np {len(np_ids)}/页面 {len(md_page)}, npWhy 全有且语义互证)")
+    elif why_missing:
+        msgs.extend(why_msg); red += 1
+    elif why_msg:
+        msgs.extend(why_msg)
+    else:
+        ok(msgs, "⑪", f"npWhy 全有且语义互证(np {len(np_ids)} 条); 未传卡片 MD, 判定表未对账")
+    if md_path and rows and (md_np == np_ids) and (md_np | md_page == st_ids) and why_msg:
+        ok(msgs, "⑪", f"判定表与 STORIES 一致(np {len(np_ids)}/页面 {len(md_page)}); npWhy 语义疑点见上方 ⚠")
+
+    # ⑫ 示意不进主导航: <nav> 内 data-view 指向的视图若只承载 np:true 或 section 带 sketch/.np → 红
+    nav_np_msg = []
+    nav_views = set()
+    nav_m = re.search(r"<nav\b[^>]*>(.*?)</nav>", rest, re.S)
+    if nav_m:
+        nav_views |= set(re.findall(r"""data-view=["']([^"']+)["']""", nav_m.group(1))) | set(re.findall(r"""navTo\(['"]([\w-]+)['"]\)""", nav_m.group(1)))
+        for v in nav_views:
+            # 该视图承载的 story
+            holders = {s["id"] for s in stories if s.get("target", {}).get("view") == v}
+            # 该视图 section 是否 sketch
+            sec = re.search(rf"""<(\w+)[^>]*data-view=["']{re.escape(v)}["'][^>]*>""", rest)
+            is_sketch_sec = bool(sec and (re.search(r"""\bsketch\b""", sec.group(0)) or re.search(NP_CLASS, sec.group(0))))
+            if (holders and holders <= np_ids) or is_sketch_sec:
+                nav_np_msg.append(f"nav 入口「{v}」指向示意视图({'只承载 np 条目' if holders and holders <= np_ids else 'section 带 sketch/.np'})")
+    if nav_np_msg: red += fail(msgs, "⑫", "; ".join(nav_np_msg))
+    else: ok(msgs, "⑫", "主导航无示意视图入口" + (f"(nav {len(nav_views)} 项)" if nav_m and nav_views else ""))
+
+    # ⑬ 示意不入真实页: 非 sketch 的 section[data-view] 起止之间不得有 .np 元素; np 徽标不得落在真实页 section 内
+    leak = []
+    for sm in re.finditer(r"<(\w+)([^>]*\bdata-view=[\x22\x27]([^\x22\x27]+)[\x22\x27][^>]*)>", rest):
+        tag, attrs, v = sm.group(1), sm.group(2), sm.group(3)
+        if re.search(r"""\bsketch\b""", attrs) or re.search(NP_CLASS, "<" + tag + attrs + ">"):
+            continue
+        depth = 0
+        for mm in re.finditer(rf"<{tag}\b[^>]*>|</{tag}>", rest[sm.start():]):
+            depth += -1 if mm.group(0).startswith(f"</{tag}") else 1
+            if depth == 0:
+                sec_body = rest[sm.start():sm.start() + mm.end()]; break
+        else:
+            sec_body = ""
+        for nm in re.finditer(rf"<(\w+)[^>]*{NP_CLASS}[^>]*>", sec_body):
+            if "reqtag" in nm.group(0): continue
+            ctx = re.sub(r"\s+", " ", sec_body[nm.start():nm.start()+90])
+            leak.append(f"view {v}: {ctx}")
+            break
+    if leak: red += fail(msgs, "⑬", f"示意载体嵌入真实页面 section({len(leak)} 处): {leak[:2]}")
+    else: ok(msgs, "⑬", "真实页面 section 内无 .np 示意载体")
 
     # 语法门: 全部 script 块
     if which("node"):
