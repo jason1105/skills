@@ -251,6 +251,15 @@ def main():
         return "\n".join(segs)
     np_body = _np_segments(rest)
     in_np = set(re.findall(r"data-req=[\"']?(REQ-[\w.-]+)", np_body)) | set(re.findall(r"reqtag\(['\"`](REQ-[\w.-]+)['\"`]", np_body))
+    # JS 渲染型原型: 带 data-sketch 的 section 视为整体 .np 载体; 其内调用的卡片构造函数(第二参数为 REQ id)亦计入
+    for sm in re.finditer(r"<(\w+)[^>]*\bdata-sketch=[\"'][^\"']+", rest):
+        seg = rest[sm.start():]
+        # 模板字面量内可能不含闭标签(内容来自其他函数), 用「sketch section 起点到下一个 </section>」近似
+        end = seg.find("</section>"); seg = seg[:end] if end > 0 else seg[:6000]
+        in_np |= set(re.findall(r"reqtag\(['\"`](REQ-[\w.-]+)['\"`]", seg))
+    # 卡片构造函数: name(title, 'REQ-x', ...) 形式, 且其模板根节点挂 .np 系类
+    for fn in re.finditer(r"function\s+(\w+)\s*\(\s*\w+\s*,\s*(\w+)\s*,[^)]*\)\s*\{\s*return\s+`<div class=\"[^\"]*\bnp-card\b", rest):
+        in_np |= set(re.findall(re.escape(fn.group(1)) + r"\(\s*[^,]+,\s*['\"`](REQ-[\w.-]+)['\"`]", rest))
     np_msg = []
     if no_np:
         # with_np 关: 不得有 .np 示意框(但 .reqtag.np 徽标本身带 np 类, 须排除)
