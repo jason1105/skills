@@ -1,7 +1,6 @@
 ---
 name: prd-parser
 version: "1.1.1"
-domain: power-aux-service
 description: >
   当拿到任何形式的需求文档、PRD、功能说明或设计稿时，第一个运行的 Skill。
   将非结构化文档转化为后续所有 Skill 都能引用的结构化基准文件。

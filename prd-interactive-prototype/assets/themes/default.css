@@ -1,6 +1,6 @@
 /*
  * prd-interactive-prototype 默认样式主题 (theme=default)
- * 来源: 报告组件 v1.0 可交互原型 v0.0.2 (glm5.4) 的 <style> 块, 2026-11-30 提取
+ * 来源: 一份经多轮评审修复的企业级产品原型 <style> 块, 2026-11-30 提取
  * 用法: 原样内嵌到原型 HTML 的 <style> 中(单文件断网可用, 禁外链); 按目标系统设计语言覆盖时只改 :root token 与少量类
  * 配套 DOM 约定(类名/id 须与 SKILL.md B3 一致, 否则样式不生效):
  *   骨架   .topbar/.brand/.fault-sw/.layout/.nav/.main/footer
