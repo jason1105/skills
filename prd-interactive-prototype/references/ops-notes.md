@@ -37,7 +37,5 @@
 
 ## skill 正本与装回
 
-- 正本：`~/.agents/skills/prd-interactive-prototype/`（skills 仓 git 管理，remote github jason1105/skills）
-- 旧路径 ~/MyProjects/lvwei/ai/skills 已废
-- 装回：`npx skills add <仓库> -g --skill prd-interactive-prototype`
-- `skill_manage` 对 CLI 软链 skill 报 not found 属正常（skill_view 仍可读）——直接改正本仓，勿在安装层重建
+- 正本：skills 仓 `prd-interactive-prototype/` 目录，随仓分发；安装与更新见仓 README
+- `skill_manage` 对 CLI 软链安装的 skill 报 not found 属正常（skill_view 仍可读）——直接改正本仓，勿在安装层重建
