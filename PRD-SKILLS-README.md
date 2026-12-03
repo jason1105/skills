@@ -6,19 +6,33 @@
 
 ## 安装
 
+两种来源，装出来一样。
+
+**从 GitHub（可更新）**
+
 ```bash
 npx skills add jason1105/skills
 ```
 
-装到全局（所有项目可用）加 `-g`；交互式选择时只勾 `prd-*` 六个即可，其余 skill 是仓库维护者的其他工作流，与本族无关。
-
-验证：在你的 agent 里说「评审一下这份 PRD」或「先澄清一下需求」，能触发对应 skill 即安装成功。
-
-更新：
+交互式选择时只勾 `prd-*` 六个即可——仓里其余 skill 是维护者的其他工作流，与本族无关。装到全局（所有项目可用）加 `-g`。后续更新：
 
 ```bash
 npx skills update
 ```
+
+**从离线包（无网 / 一次性分享）**
+
+解压 `prd-skills.zip` 后，在解压目录外执行：
+
+```bash
+npx skills add /path/to/prd-skills -y -a <你的agent>
+```
+
+`-a` 换成你的运行时（`claude-code` / `codex` / `cursor` / `hermes` / `opencode` …），多个 agent 用多个 `-a`；不加 `-a` 会交互式询问。离线包没有更新通道，新版以 GitHub 仓为准。
+
+没有 `npx` 时，把六个 `prd-*` 目录直接拷进 agent 的 skills 目录（多数运行时是 `~/.agents/skills/` 或 `~/.claude/skills/`）即可——skill 只是目录 + `SKILL.md`，无需构建。
+
+验证：在你的 agent 里说「评审一下这份 PRD」或「先澄清一下需求」，能触发对应 skill 即安装成功。
 
 ## 族全景
 
@@ -107,3 +121,4 @@ prd-review/                     合规评审（rules/PRD编写规则.md 写作�
 | 版本 | 日期 | 变更人 | 变更说明 |
 |---|---|---|---|
 | v0.1 | 2026-12-03 | lvwei | 首稿：族全景、逐件说明、链路、编号体系、适配说明 |
+| v0.2 | 2026-12-03 | lvwei | 安装节加离线包与免 CLI 两种方式；配套手册随包 docs/ |
