@@ -71,7 +71,7 @@ if [ -f "$CC_TARGET" ]; then
   if grep -qF "$CC_REF" "$CC_TARGET"; then
     echo "[claude-code] @ 引用在位：$CC_REF"
   else
-    echo "[claude-code] 缺 @ 引用行（建议在 CLAUDE.md 加一行 $CC_REF）" >&2
+    echo "[claude-code] 缺 @ 引用行（建议在 CLAUDE.md 加一行 ${CC_REF}）" >&2
     rc=1
   fi
 else
