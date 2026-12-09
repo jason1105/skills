@@ -17,6 +17,7 @@
 | GitLab 接入 | check-gitlab、install-gitlab |
 | 汇报与表达 | ste（ASD-STE100，同步自 dualface/ste-zh）、explaining-for-understanding |
 | 文档与方法 | code-scan-report、update-skill、2red-product-whitepaper、web-learning-methodology、workflow-model-strategy、gitlab-mr-workflow |
+| 架构图 | draw-c3-view（C4 C3 组件图：责任/契约划分，mermaid/html 双格式，递归下钻） |
 | 质量流水线 | genius-pipeline（协议正本 + roles/ 四角色 + adapters/ 四家落地）+ 4 壳：genius-pipeline-refiner / -judge / -attacker / -storm（Hermes/Codex 装即就绪） |
 
 ## 外来 skill（上游安装，随本仓分发）

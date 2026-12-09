@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>C3 组件视图</title>
+<style>
+:root { color-scheme:light; font:16px/1.55 system-ui,sans-serif; color:#17293e; background:#eef3f8; }
+* { box-sizing:border-box; }
+body { margin:0; }
+main { max-width:94rem; margin:auto; padding:clamp(.9rem,3vw,2.6rem); }
+h1 { margin:.5rem 0 1rem; line-height:1.2; font-size:clamp(1.35rem,3vw,2.1rem); }
+h2 { margin:0 0 .7rem; font-size:1.12rem; }
+h3 { margin:1rem 0 .3rem; font-size:.92rem; }
+p { margin:.45rem 0; }
+button { font:inherit; cursor:pointer; color:#164375; background:#ecf4ff; border:1px solid #8eabc9; border-radius:.5rem; padding:.45rem .75rem; }
+button:focus-visible, h1:focus-visible, .scroll:focus-visible { outline:3px solid #256cb8; outline-offset:3px; }
+.workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(14rem,19rem); gap:1rem; align-items:start; }
+.panel { background:white; border:1px solid #c5d3e2; border-radius:.8rem; padding:.9rem; min-width:0; }
+.scroll { overflow:auto; border-radius:.4rem; background:#f5f8fc; }
+#canvas { position:relative; }
+svg { display:block; position:absolute; inset:0; }
+.boundary { fill:#edf4fd; stroke:#9cb3ca; stroke-dasharray:6 4; }
+.boundary-label { fill:#365472; font-size:13px; font-weight:650; }
+.edge { fill:none; stroke:#42668b; stroke-width:1.7; }
+.edge.pending { stroke-dasharray:6 4; }
+.edge-label { font-size:12px; font-weight:650; fill:#233e59; paint-order:stroke fill; stroke:#f5f8fc; stroke-width:5px; stroke-linejoin:round; }
+.node { position:absolute; overflow-wrap:anywhere; color:#163451; background:#fff; border:1px solid #829db9; font-weight:650; line-height:1.25; }
+.node.external { border-style:dashed; background:#f7f9fc; }
+.node[aria-pressed=true] { border:2px solid #2267ae; background:#dfedff; }
+.legend { margin:0 0 .7rem; color:#425b75; font-size:.86rem; }
+#details { overflow-wrap:anywhere; }
+#details ul, #notes ul { margin:.25rem 0; padding-left:1.3rem; }
+#drill { margin-top:.9rem; }
+#notes { margin-top:1rem; }
+@media (max-width:760px) { .workspace { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="视图导航"><button id="back" type="button" hidden></button></nav>
+<h1 id="title" tabindex="-1"></h1>
+<div class="workspace">
+  <section class="panel" aria-label="组件关系图">
+    <p class="legend">箭头从消费方指向契约提供方，虚线表示待确认。</p>
+    <div class="scroll" tabindex="0" aria-label="可滚动的组件图"><div id="canvas"></div></div>
+  </section>
+  <aside class="panel" aria-label="模块详情">
+    <div id="details" aria-live="polite"></div>
+    <button id="drill" type="button" hidden>打开组件内部视图</button>
+  </aside>
+</div>
+<section class="panel" id="notes"></section>
+<noscript>请启用 JavaScript 以浏览组件视图。</noscript>
+</main>
+<script id="c3-data" type="application/json">__C3_VIEW_DATA__</script>
+<script>
+"use strict";
+const model = JSON.parse(document.getElementById("c3-data").textContent);
+const byId = id => document.getElementById(id);
+const stack = [{ view: model.root, selected: null }];
+const back = byId("back");
+const drill = byId("drill");
+const canvas = byId("canvas");
+const svgNamespace = "http://www.w3.org/2000/svg";
+const nodeWidth = 156;
+const nodeHeight = 64;
+const columnGap = 184;
+const rowGap = 134;
+const margin = 24;
+
+function add(parent, tag, text) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function svgAdd(parent, tag, attributes, text) {
+  const node = document.createElementNS(svgNamespace, tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  if (text !== undefined) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+function list(parent, items) {
+  const element = add(parent, "ul");
+  for (const item of items) add(element, "li", item);
+}
+
+function layout(view) {
+  const internal = view.modules.filter(module => !module.external);
+  const external = view.modules.filter(module => module.external);
+  const consumers = new Map(internal.map(module => [module.id, []]));
+  const hasDependency = new Set();
+  for (const edge of view.edges) {
+    if (edge.from === edge.to || !consumers.has(edge.from) || !consumers.has(edge.to)) continue;
+    consumers.get(edge.to).push(edge.from);
+    hasDependency.add(edge.from);
+  }
+  const ranks = new Map();
+  const queue = [];
+  for (const {id} of internal) {
+    if (!hasDependency.has(id)) {
+      ranks.set(id, 0);
+      queue.push(id);
+    }
+  }
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const id = queue[cursor];
+    for (const consumer of consumers.get(id)) {
+      if (ranks.has(consumer)) continue;
+      ranks.set(consumer, ranks.get(id) + 1);
+      queue.push(consumer);
+    }
+  }
+  const maxRank = ranks.size ? Math.max(...ranks.values()) : 0;
+  const columns = Array.from({length:maxRank + 1}, () => []);
+  for (const module of internal) columns[maxRank - (ranks.get(module.id) ?? 0)].push(module);
+  const groups = external.length ? [external, ...columns] : columns;
+  const rows = Math.max(1, ...groups.map(group => group.length));
+  const width = groups.length * nodeWidth + (groups.length - 1) * columnGap + 2 * margin + columnGap;
+  const height = 146 + (rows - 1) * rowGap;
+  const positions = new Map();
+  groups.forEach((group, column) => {
+    const shift = (rows - group.length) * rowGap / 2;
+    group.forEach((module, row) => positions.set(module.id, {
+      x: margin + (columnGap + nodeWidth) * column,
+      y: 60 + shift + rowGap * row
+    }));
+  });
+  return {positions, width, height, boundaryX:external.length ? margin + nodeWidth + columnGap - 16 : 8};
+}
+
+function drawEdge(svg, edge, positions, index, groupSize) {
+  const from = positions.get(edge.from);
+  const to = positions.get(edge.to);
+  const offset = (index - (groupSize - 1) / 2) * Math.min(26, 44 / groupSize);
+  const y1 = from.y + nodeHeight / 2 + offset;
+  const y2 = to.y + nodeHeight / 2 + offset;
+  let path, labelX, labelY;
+  if (from.x === to.x) {
+    const x = from.x + nodeWidth;
+    const gutter = x + 92 + index * 14;
+    const self = edge.from === edge.to;
+    const start = self ? y1 - 17 : y1;
+    const end = self ? y2 + 17 : y2;
+    path = `M ${x} ${start} C ${gutter} ${start}, ${gutter} ${end}, ${x+4} ${end}`;
+    labelX = x + 96 + index * 14;
+    labelY = (start + end) / 2 - 7;
+  } else {
+    const right = from.x < to.x;
+    const x1 = right ? from.x + nodeWidth : from.x;
+    const x2 = right ? to.x - 4 : to.x + nodeWidth + 4;
+    const mid = (x1 + x2) / 2;
+    if (Math.abs(from.x - to.x) > columnGap + nodeWidth) {
+      const direction = right ? 1 : -1;
+      const a = x1 + direction * 36;
+      const b = x2 - direction * 38;
+      const lane = 41 + offset / 3;
+      path = `M ${x1} ${y1} H ${a} V ${lane} H ${b} V ${y2} H ${x2}`;
+      labelY = lane - 6;
+    } else {
+      path = `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
+      labelY = (y1 + y2) / 2 - 8;
+    }
+    labelX = mid;
+  }
+  const label = (edge.pending ? "待确认 · " : "") + edge.label;
+  const group = svgAdd(svg, "g", {"data-edge":edge.from + "→" + edge.to});
+  svgAdd(group, "title", label);
+  svgAdd(group, "path", {d:path, class:edge.pending ? "edge pending" : "edge", "marker-end":"url(#arrow)"});
+  const text = svgAdd(group, "text", {x:labelX, y:labelY, class:"edge-label", "text-anchor":"middle"});
+  const lines = Array.from(label).reduce((chunks, character, i) => {
+    if (i % 12 === 0) chunks.push("");
+    chunks[chunks.length - 1] += character;
+    return chunks;
+  }, []);
+  lines.forEach((line, index) => svgAdd(text, "tspan", {x:labelX, dy:index ? 14 : 0}, line));
+  return group;
+}
+
+function renderGraph(view) {
+  canvas.replaceChildren();
+  const {positions,width,height,boundaryX} = layout(view);
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  const modules = new Map(view.modules.map(module => [module.id,module]));
+  const svg = svgAdd(canvas,"svg",{width,height,role:"img","aria-label":"组件依赖箭头"});
+  const defs = svgAdd(svg,"defs",{});
+  const marker = svgAdd(defs,"marker",{id:"arrow",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:6,markerHeight:6,orient:"auto"});
+  svgAdd(marker,"path",{d:"M 0 0 L 10 5 L 0 10 Z",fill:"#42668b"});
+  svgAdd(svg,"rect",{x:boundaryX,y:8,width:width-boundaryX-8,height:height-16,rx:12,class:"boundary"});
+  svgAdd(svg,"text",{x:boundaryX+12,y:30,class:"boundary-label"},view.boundary);
+  if (view.modules.some(module => module.external)) svgAdd(svg,"text",{x:margin,y:30,class:"boundary-label"},"边界外");
+  const pairs = new Map();
+  for (const edge of view.edges) {
+    const pair = JSON.stringify([edge.from,edge.to].sort());
+    if (!pairs.has(pair)) pairs.set(pair,[]);
+    pairs.get(pair).push(edge);
+  }
+  for (const edges of pairs.values()) {
+    edges.forEach((edge,index) => {
+      const group = drawEdge(svg,edge,positions,index,edges.length);
+      group.setAttribute("aria-label",modules.get(edge.from).label+" → "+modules.get(edge.to).label+"："+edge.label);
+    });
+  }
+  for (const module of view.modules) {
+    const {x,y} = positions.get(module.id);
+    const button = add(canvas,"button",module.label);
+    button.type = "button";
+    button.className = module.external ? "node external" : "node";
+    button.dataset.module = module.id;
+    button.setAttribute("aria-controls","details");
+    Object.assign(button.style,{left:x+"px",top:y+"px",width:nodeWidth+"px",height:nodeHeight+"px"});
+    button.addEventListener("click", () => select(module));
+  }
+}
+
+function select(module) {
+  stack.at(-1).selected = module?.id ?? null;
+  for (const button of canvas.querySelectorAll("button")) {
+    button.setAttribute("aria-pressed",String(button.dataset.module === module?.id));
+  }
+  const details = byId("details");
+  details.replaceChildren();
+  add(details,"h2",module?.label ?? "模块详情");
+  drill.hidden = !module?.child;
+  drill.onclick = null;
+  if (!module) {
+    add(details,"p","选择图中的模块查看详情。");
+    return;
+  }
+  add(details,"h3","职责");
+  add(details,"p",module.responsibility || "未记录");
+  add(details,"h3","对外契约");
+  if (module.contracts?.length) list(details,module.contracts);
+  else add(details,"p","未记录");
+  if (module.child) drill.onclick = () => {
+    stack.push({view:module.child,selected:null});
+    render();
+    byId("title").focus();
+  };
+}
+
+function render() {
+  const state = stack.at(-1);
+  const view = model.views[state.view];
+  byId("title").textContent = document.title = view.title;
+  back.hidden = stack.length < 2;
+  if (!back.hidden) back.textContent = "← 返回 " + model.views[stack.at(-2).view].title;
+  renderGraph(view);
+  select(view.modules.find(module => module.id === state.selected));
+  const notes = byId("notes");
+  notes.replaceChildren();
+  notes.hidden = !view.notes?.length;
+  if (!notes.hidden) {
+    add(notes,"h2","依据与待确认项");
+    list(notes,view.notes);
+  }
+}
+
+back.addEventListener("click", () => {
+  stack.pop();
+  render();
+  const origin = [...canvas.querySelectorAll("button")]
+    .find(button => button.dataset.module === stack.at(-1).selected);
+  (origin ?? byId("title")).focus();
+});
+render();
+</script>
+</body>
+</html>

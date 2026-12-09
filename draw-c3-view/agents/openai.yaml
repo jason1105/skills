@@ -1,0 +1,4 @@
+interface:
+  display_name: "绘制 C3 组件视图"
+  short_description: "从需求、代码或描述绘制组件图并按契约递归下钻"
+  default_prompt: "用 $draw-c3-view 根据输入绘制组件视图，并标明状态和依据。"
