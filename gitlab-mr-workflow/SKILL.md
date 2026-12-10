@@ -80,7 +80,7 @@ git fetch origin && git log origin/main --oneline -5                # 本地确�
 
 用户明示「以后所有修改流程改为 议题 + MR」——**不再直接 push master**，即便是自己名下的小项目（如 llm-monitor）。流程：
 
-1. 建议题：`glab api projects/<id>/issues -X POST -f title=... -f description=<正文>`（需求/验收清单/附带发现的 bug，末尾落款 `—— manager`）。用户口述的需求号可能是外部体系（禅道 story 号等），GitLab 仓里不存在同名 issue——先搜确认，搜不到就按本流程自建议题并把外部号写进标题/正文，别反复在 GitLab 里找
+1. 建议题：`glab api projects/<id>/issues -X POST -f title=... -f description=<正文> -f labels=类别[,状态][,场景]`（需求/验收清单/附带发现的 bug，末尾落款 `—— manager`；data-report 仓按 skill `label-system` 贴标并跑互斥校验）。用户口述的需求号可能是外部体系（禅道 story 号等），GitLab 仓里不存在同名 issue——先搜确认，搜不到就按本流程自建议题并把外部号写进标题/正文，别反复在 GitLab 里找
 2. 从 `origin/master` 开分支：`git checkout -b fix/issue-<n>-<desc> origin/master`。**master 被其他 worktree 占用时 checkout 会报 `already used by worktree`，主仓也可能停在别的长命分支上**——不要动主仓，`git fetch origin master` 后在 scratch 目录 `git worktree add <scratch>/wt-master origin/master` 再从那里开分支干活；scratch worktree 里的未 push 分支会被闲置清理，收尾前必须 push
 3. 改码 + 提交 + push 分支
 4. 建 MR：`glab api projects/<id>/merge_requests -X POST -f source_branch=... -f target_branch=master -f title=... -f description=<正文>`，描述含改动说明、验证证据、落款。**描述必须写议题关联关键字（用户拍板：合并 MR 时一并关闭关联议题）**——交付完即关的写 `Closes #N`（合并自动关单），只关联不随关的写 `Relates #N`；漏写会导致合并后议题仍 open，只能手动 `PUT issues/<n> -f state_event=close` 补关并留 note 挂 MR 号补关联
@@ -97,7 +97,7 @@ git fetch origin && git log origin/main --oneline -5                # 本地确�
 
 梳理现有议题、关闭已完成议题、建后续可开发议题、沉淀调查结论进手册——全量流程（产出形态、关单证据三形态、议题正文五段模板）见 `references/issue-lifecycle.md`。
 
-**标题前缀码**（建议题 / 开 MR 前必查）：议题 `[类别][状态?] 摘要`、MR `type(scope): 摘要`；类别 × 状态并非任意组合，合法格与不适用时的改法见 `references/title-prefix-code.md`（用 `skill_view(name='gitlab-mr-workflow', file_path='references/title-prefix-code.md')` 加载）。建单前跑 `python3 scripts/title-lint.py issue|mr "<标题>"`，脚本直接解析该文件的组合表。
+**标题与标签**（建议题 / 开 MR 前必查）：data-report 仓自 2026-12-09 起用**标签体系**替代议题标题前缀——议题标题只写摘要（不带 `[类别][状态]` 方括号），分类信息经 API `labels=` 参数贴标签（类别/状态/场景三组规则、来源标签、互斥校验脚本见 skill `label-system`）。MR 标题维持 `type(scope): 摘要`，建 MR 时同样贴类别标签。其他仓未迁移的，仍按旧前缀码：`references/title-prefix-code.md` + `python3 scripts/title-lint.py issue|mr "<标题>"`。
 
 **长正文写入**（issue 正文 / MR 描述 / note）：`@file` 展开与 `--input` 在不同 build / 端点 / 会话之间不一致且失败是静默的（CLI 报成功，落库的是字面量 `@/path/body.md`）。可靠通道＝不经 shell，把正文作为单个 argv 元素传给 `glab api`；写后必读回字符数核对。字段名按端点不同：notes 只认 `body`，issue / MR 用 `description`，混用即 400。完整写法、python 通道、env 与 PATH 坑见 `references/long-body-writing.md`。
 

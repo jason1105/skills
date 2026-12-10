@@ -15,6 +15,7 @@
 | 后端流水线 | backend-dev（父）+ backend-api/ddl/detailed-design/implementation/quality-gate/requirement-breakdown/verification/artifact-summary、markdown-lint（镜像备份：上游＝公司仓 devcenter/ai-code/skills，以本仓镜像为准时需回流公司仓） |
 | 跨 agent 协作 | cross-agent-skill-ops、cross-agent-role-ops（角色/提示词分发：正本+sync+adapter）、calling-hermes、calling-deepseek-harness、calling-opencode、calling-openhands |
 | GitLab 接入 | check-gitlab、install-gitlab |
+| 项目规范 | label-system（data-report 标签体系：类别/状态/场景三组+来源标签+labels-lint 互斥校验，替代标题前缀） |
 | 汇报与表达 | ste（ASD-STE100，同步自 dualface/ste-zh）、explaining-for-understanding |
 | 文档与方法 | code-scan-report、update-skill、2red-product-whitepaper、web-learning-methodology、workflow-model-strategy、gitlab-mr-workflow |
 | 架构图 | draw-c3-view（C4 C3 组件图：责任/契约划分，mermaid/html 双格式，递归下钻） |
