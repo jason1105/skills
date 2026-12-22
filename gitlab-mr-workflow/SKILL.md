@@ -25,7 +25,8 @@ metadata:
 
 | 触发场景 | 加载 | 内容一句话 |
 |---|---|---|
-| 建议题 / 开 MR 前定标题 | `title-prefix-code.md` | 类别×状态合法组合表、MR type 表、lint 用法 |
+| 建议题 / 开 MR 前定标题 | `title-prefix-code.md` | 类别×状态合法组合表、MR type 表、lint 用法；判仓是否已迁标签体系见 skill `label-system` |
+| 判定公司 GitLab 能力位（CE/EE、scoped label） | `label-capability-probe.md` | license 404=CE 判据、scoped 探针实验步骤、探针清理 |
 | 写多行/含反引号的正文 | `long-body-writing.md` | argv 直传代码、`@file`/`--input` 坑、字段名 |
 | glab 报任何错 | `troubleshooting-glab.md` | 症状速查表（按报错找行，处理列指向对应节） |
 | Unauthenticated / 无 glab 配置 / 需免 glab 的 curl 建 MR 通道 | `auth-fallback.md` | credential fill 取 token、curl 建 MR |
@@ -97,7 +98,7 @@ git fetch origin && git log origin/main --oneline -5                # 本地确�
 
 梳理现有议题、关闭已完成议题、建后续可开发议题、沉淀调查结论进手册——全量流程（产出形态、关单证据三形态、议题正文五段模板）见 `references/issue-lifecycle.md`。
 
-**标题与标签**（建议题 / 开 MR 前必查）：data-report 仓自 2026-12-09 起用**标签体系**替代议题标题前缀——议题标题只写摘要（不带 `[类别][状态]` 方括号），分类信息经 API `labels=` 参数贴标签（类别/状态/场景三组规则、来源标签、互斥校验脚本见 skill `label-system`）。MR 标题维持 `type(scope): 摘要`，建 MR 时同样贴类别标签。其他仓未迁移的，仍按旧前缀码：`references/title-prefix-code.md` + `python3 scripts/title-lint.py issue|mr "<标题>"`。
+**标题与标签**（建议题 / 开 MR 前必查）：先判该仓用哪套——已建标签体系的仓（如 data-report，规则见 skill `label-system`）议题标题只写摘要（不带 `[类别][状态]` 方括号），分类信息经 API `labels=` 参数贴标签并跑互斥校验；MR 标题维持 `type(scope): 摘要`，建 MR 时同样贴类别标签。未迁移的仓按旧前缀码：`references/title-prefix-code.md` + `python3 scripts/title-lint.py issue|mr "<标题>"`。**迁移前先判 scoped label 可用性**（CE 无此能力）：`references/label-capability-probe.md`。
 
 **长正文写入**（issue 正文 / MR 描述 / note）：`@file` 展开与 `--input` 在不同 build / 端点 / 会话之间不一致且失败是静默的（CLI 报成功，落库的是字面量 `@/path/body.md`）。可靠通道＝不经 shell，把正文作为单个 argv 元素传给 `glab api`；写后必读回字符数核对。字段名按端点不同：notes 只认 `body`，issue / MR 用 `description`，混用即 400。完整写法、python 通道、env 与 PATH 坑见 `references/long-body-writing.md`。
 
