@@ -45,8 +45,8 @@ description: >
 
 用户同意后：
 
-1. 用 `Read` 工具读取对应的 `~/.Codex/skills/<skill-name>/SKILL.md`
-2. 用 `Edit` 工具将改进内容更新到合适的位置
+1. 用 `skill_view(name='<skill-name>')` 读取正本（skill_dir 字段即真实路径；个人 skill 正本＝skills 仓工作副本 `~/.agents/skills/<name>/`，不再用旧的 `~/.Codex/skills/` 路径）
+2. 更新正本：Hermes 会话走 `skill_manage(action='patch')`；仓内正本按「分支 + PR」惯例入库（勿直接 push 默认分支）
 3. 保持 skill 文件的现有结构和格式
 4. 更新内容应简洁明确，不要冗余
 
